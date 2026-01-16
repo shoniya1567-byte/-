@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💰 Конвертер валют</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 600px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .converter-form {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .amount-input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 18px;
+            transition: border-color 0.3s;
+        }
+        
+        .amount-input:focus {
+            border-color: #667eea;
+            outline: none;
+        }
+        
+        .currency-select {
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            background: white;
+            min-width: 120px;
+        }
+        
+        .swap-button {
+            background: #764ba2;
+            color: white;
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+        }
+        
+        .swap-button:hover {
+            background: #5a3780;
+        }
+        
+        .convert-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.3s;
+            margin-top: 10px;
+        }
+        
+        .convert-button:hover {
+            transform: translateY(-2px);
+        }
+        
+        .result-box {
+            margin-top: 30px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            text-align: center;
+            border-left: 5px solid #667eea;
+        }
+        
+        .result-amount {
+            font-size: 36px;
+            font-weight: bold;
+            color: #333;
+            margin: 10px 0;
+        }
+        
+        .result-rate {
+            color: #666;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 5px solid #c62828;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .info {
+            text-align: center;
+            margin-top: 30px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .currency-label {
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 5px;
+            display: block;
+        }
+        
+        .input-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💱 Конвертер валют</h1>
+        
+        <div class="input-section">
+            <form class="converter-form" action="/convert" method="POST" id="converterForm">
+                <div>
+                    <label class="currency-label">Сумма:</label>
+                    <input type="number" 
+                           class="amount-input" 
+                           name="amount" 
+                           value="{{ amount if amount else '1' }}" 
+                           step="0.01" 
+                           min="0.01" 
+                           required
+                           placeholder="Введите сумму">
+                </div>
+                
+                <div class="input-group">
+                    <div style="flex: 1;">
+                        <label class="currency-label">Из валюты:</label>
+                        <select class="currency-select" name="from_currency" id="fromCurrency">
+                            {% for currency in currencies %}
+                                <option value="{{ currency }}" 
+                                        {% if from_currency == currency or (not from_currency and currency == 'USD') %}selected{% endif %}>
+                                    {{ currency }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <button type="button" class="swap-button" onclick="swapCurrencies()">⇄</button>
+                    
+                    <div style="flex: 1;">
+                        <label class="currency-label">В валюту:</label>
+                        <select class="currency-select" name="to_currency" id="toCurrency">
+                            {% for currency in currencies %}
+                                <option value="{{ currency }}" 
+                                        {% if to_currency == currency or (not to_currency and currency == 'RUB') %}selected{% endif %}>
+                                    {{ currency }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <button type="submit" class="convert-button">Конвертировать</button>
+            </form>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Загрузка курса...</p>
+        </div>
+        
+        {% if result and result.success %}
+        <div class="result-box">
+            <h2>Результат конвертации:</h2>
+            <div class="result-amount">
+                {{ "%.2f"|format(result.amount) }} {{ result.from }} = 
+                <span style="color: #667eea;">{{ "%.2f"|format(result.converted) }} {{ result.to }}</span>
+            </div>
+            <p class="result-rate">
+                1 {{ result.from }} = {{ "%.6f"|format(result.rate) }} {{ result.to }}<br>
+                <small>Курс на: {{ result.date if result.date else 'сегодня' }}</small>
+            </p>
+        </div>
+        {% elif result and not result.success %}
+        <div class="error-box">
+            <h3>❌ Ошибка</h3>
+            <p>{{ result.error }}</p>
+            <p>Попробуйте выбрать другие валюты</p>
+        </div>
+        {% endif %}
+        
+        <div class="info">
+            <p>Используются реальные курсы валют с обновлением в реальном времени</p>
+            <p>Поддерживаются все основные мировые валюты</p>
+        </div>
+    </div>
+
+    <script>
+        // Функция для обмена валют местами
+        function swapCurrencies() {
+            const fromSelect = document.getElementById('fromCurrency');
+            const toSelect = document.getElementById('toCurrency');
+            
+            const tempValue = fromSelect.value;
+            fromSelect.value = toSelect.value;
+            toSelect.value = tempValue;
+            
+            // Автоматическая конвертация при обмене
+            convertOnTheFly();
+        }
+        
+        // Функция для мгновенной конвертации при изменении значений
+        function convertOnTheFly() {
+            const form = document.getElementById('converterForm');
+            const amount = form.amount.value;
+            const fromCurrency = form.from_currency.value;
+            const toCurrency = form.to_currency.value;
+            
+            if (!amount || amount <= 0) return;
+            
+            // Показываем загрузку
+            document.getElementById('loading').style.display = 'block';
+            
+            // Делаем AJAX запрос
+            fetch(`/api/convert?amount=${amount}&from=${fromCurrency}&to=${toCurrency}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('loading').style.display = 'none';
+                    
+                    if (data.success) {
+                        // Создаем или обновляем блок результата
+                        let resultBox = document.querySelector('.result-box');
+                        if (!resultBox) {
+                            resultBox = document.createElement('div');
+                            resultBox.className = 'result-box';
+                            document.querySelector('.input-section').after(resultBox);
+                        }
+                        
+                        resultBox.innerHTML = `
+                            <h2>Результат конвертации:</h2>
+                            <div class="result-amount">
+                                ${parseFloat(data.amount).toFixed(2)} ${data.from} = 
+                                <span style="color: #667eea;">${data.converted.toFixed(2)} ${data.to}</span>
+                            </div>
+                            <p class="result-rate">
+                                1 ${data.from} = ${data.rate.toFixed(6)} ${data.to}<br>
+                                <small>Курс на: ${data.date || 'сегодня'}</small>
+                            </p>
+                        `;
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('loading').style.display = 'none';
+                    console.error('Error:', error);
+                });
+        }
+        
+        // Добавляем обработчики событий
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('converterForm');
+            const amountInput = form.amount;
+            const fromSelect = form.from_currency;
+            const toSelect = form.to_currency;
+            
+            // Конвертируем при изменении любого поля
+            amountInput.addEventListener('input', convertOnTheFly);
+            fromSelect.addEventListener('change', convertOnTheFly);
+            toSelect.addEventListener('change', convertOnTheFly);
+            
+            // Первоначальная конвертация если есть данные
+            {% if amount %}
+            setTimeout(convertOnTheFly, 500);
+            {% endif %}
+        });
+        
+        // Предотвращаем отправку формы по умолчанию для AJAX
+        document.getElementById('converterForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            convertOnTheFly();
+        });
+    </script>
+</body>
+</html>
